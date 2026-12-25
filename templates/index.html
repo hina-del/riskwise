@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiskWise</title>
+<style>
+body{font:16px/1.5 Georgia,serif;max-width:52rem;margin:2rem auto;padding:0 1rem;color:#14233b;background:#fff}
+textarea,input{font:inherit;padding:.4rem;width:100%;box-sizing:border-box}
+label{display:block;margin:.6rem 0 0}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.8rem}
+button{font:inherit;margin:1rem 0;padding:.5rem 1.2rem;background:#14233b;color:#fff;border:0}
+.big{font-size:2.6rem;color:#a3231f;margin:0}canvas{max-width:100%}
+@media print{form,button{display:none}}
+</style>
+<h1>RiskWise</h1>
+<form method="post">
+<label>Assets, one per line: name, weight, yearly return %, volatility %
+<textarea name="assets" rows="4">{{f.assets}}</textarea></label>
+<div class="g">
+{% for k,t in [('value','Portfolio value'),('days','Trading days'),('conf','Confidence'),('paths','Simulations'),('seed','Seed'),('procs','Processes')] %}
+<label>{{t}}<input name="{{k}}" value="{{f[k]}}"></label>{% endfor %}
+</div><button>Run simulation</button></form>
+{% if error %}<p role="alert">{{error}}</p>{% endif %}
+{% if r %}
+<p>Value-at-risk at confidence {{f.conf}} over {{f.days}} days</p><p class="big">{{"{:,.0f}".format(r['var'])}}</p>
+<p>Average loss beyond VaR: {{"{:,.0f}".format(r.es)}}<br>
+Expected loss: {{"{:,.0f}".format(r.mean)}} ± {{"{:,.0f}".format(r.ci)}} (95% interval; negative means gain)<br>
+{{r.procs}} processes, {{r.seconds}} s</p>
+<h2>Distribution of losses</h2><p>From gain of V (left) to loss of V (right).</p><canvas id="h" width="800" height="250"></canvas>
+<h2>Five example value paths</h2><canvas id="p" width="800" height="250"></canvas><br>
+<button onclick="print()">Save report as PDF</button>
+<script>
+const r={{r|tojson}};
+let c=document.getElementById('h').getContext('2d'),m=Math.max(...r.hist);
+c.fillStyle='#14233b';r.hist.forEach((v,i)=>c.fillRect(i*20,250,18,-v/m*245));
+c=document.getElementById('p').getContext('2d');
+const a=r.prices.flat(),lo=Math.min(...a),hi=Math.max(...a);
+r.prices.forEach((l,j)=>{c.strokeStyle=`hsl(${j*70},55%,40%)`;c.beginPath();
+l.forEach((v,i)=>c.lineTo(i/(l.length-1)*800,240-(v-lo)/(hi-lo||1)*230));c.stroke();});
+</script>{% endif %}
